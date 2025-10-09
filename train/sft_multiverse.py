@@ -41,22 +41,19 @@ def train():
     log_config = {**asdict(config), **asdict(args)}
     logging.info(f"Training config: {log_config}")
 
+    # Apply Liger kernels for memory-efficient operations
+    if getattr(args, 'use_liger', False):
+        from liger_kernel.transformers import apply_liger_kernel_to_qwen2
+        apply_liger_kernel_to_qwen2()
+        logging.info("Applied Liger kernels to Qwen2")
+
     # loading model
-    kwargs = {}
-    if "70B" in config.model_name:
-        # Removed "low_cpu_mem_usage": True, for 70B, since by default we are in FSDP,
-        # it's more efficient to do  "cpu_ram_efficient_loading": true, in fsdp_config.json
-        kwargs = {
-            "device_map": "auto",
-            "torch_dtype": "auto",
-            "attn_implementation": "flash_attention_2",
-            "use_cache": False,
-        }
-        model = transformers.AutoModelForCausalLM.from_pretrained(
-            config.model_name, **kwargs
-        )
-    else:
-        model = transformers.AutoModelForCausalLM.from_pretrained(config.model_name)
+    # For DeepSpeed ZeRO-3, don't use device_map to allow DeepSpeed to handle model sharding
+    model = transformers.AutoModelForCausalLM.from_pretrained(
+        config.model_name,
+        torch_dtype="auto",
+        use_cache=False,
+    )
 
     dataset = load_dataset(config.train_file_path)
 
@@ -89,7 +86,9 @@ def train():
     )
     args.dataset_text_field = "text"
     # We will truncate the input in our collator, so we set a very large max_seq_length to avoid truncation in tokenizer
-    args.max_seq_length = 131072
+    #args.max_seq_length = 131072
+    args.max_seq_length = 32768
+    #args.max_seq_length = 16384
     trainer = SequentialSFTTrainer(
         model,
         train_dataset=dataset["train"],
