@@ -42,10 +42,12 @@ def train():
     logging.info(f"Training config: {log_config}")
 
     # Apply Liger kernels for memory-efficient operations
+    '''
     if getattr(args, 'use_liger', False):
         from liger_kernel.transformers import apply_liger_kernel_to_qwen2
         apply_liger_kernel_to_qwen2()
         logging.info("Applied Liger kernels to Qwen2")
+    '''
 
     # loading model
     # For DeepSpeed ZeRO-3, don't use device_map to allow DeepSpeed to handle model sharding
